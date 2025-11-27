@@ -1,721 +1,437 @@
+// lib/supabase_main.dart
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:potfolio_mine/projectdetailed%20page.dart';
-import 'data.dart';
+import 'package:potfolio_mine/pages/cred_page.dart';
+import 'package:potfolio_mine/pages/supbase_utilities.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-void main() => runApp(const PortfolioApp());
+// ---------------- MODELS ----------------
+class Project {
+  String id;
+  String title;
+  String overview;
+  String description;
+  List<String> toolsUsed;
+  String githubLink;
+  String imageUrl;
+  DateTime createdAt;
 
-// ----------------------
-// THEMES & PALETTES
-// ----------------------
+  Project({
+    required this.id,
+    required this.title,
+    required this.overview,
+    required this.description,
+    required this.toolsUsed,
+    required this.githubLink,
+    required this.imageUrl,
+    required this.createdAt,
+  });
 
-// Light (Sage) Palette
-class LightColors {
-  static const Color background = Color(0xFFFAF9F6);
-  static const Color cardBackground = Color(0xFFFFFFFF);
-
-  static const Color accent1 = Color(0xFF87A96B);
-  static const Color accent2 = Color(0xFF9CAF88);
-  static const Color accent3 = Color(0xFF6B8E53);
-  static const Color accent4 = Color(0xFFB8A58A);
-  static const Color accent5 = Color(0xFFD4C5B0);
-
-  static const Color primaryText = Color(0xFF2C3E2E);
-  static const Color secondaryText = Color(0xFF6B7C6B);
-  static const Color divider = Color(0xFFE5E0D8);
+  factory Project.fromMap(Map<String, dynamic> m) {
+    return Project(
+      id: (m['id'] ?? m['id']?.toString() ?? '').toString(),
+      title: m['title'] ?? '',
+      overview: m['overview'] ?? '',
+      description: m['description'] ?? '',
+      toolsUsed: (m['tools_used'] as List?)?.map((e) => e.toString()).toList() ??
+          (m['toolsUsed'] as List?)?.map((e) => e.toString()).toList() ??
+          [],
+      githubLink: m['github_link'] ?? m['githubLink'] ?? '',
+      imageUrl: m['image_url'] ?? m['imageUrl'] ?? '',
+      createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ??
+          DateTime.tryParse(m['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
 }
 
-// Dark (Black + Blue + Gold) Palette
-class DarkColors {
-  static const Color background = Color(0xFF0D1117);
-  static const Color cardBackground = Color(0xFF161B22);
+class Certificate {
+  String id;
+  String title;
+  String issuer;
+  String verificationUrl;
+  String imageUrl;
+  DateTime createdAt;
 
-  static const Color accent1 = Color(0xFF1F6FEB);
-  static const Color accent2 = Color(0xFF58A6FF);
-  static const Color accent3 = Color(0xFF0A84FF);
-  static const Color accent4 = Color(0xFFFFD65A);
-  static const Color accent5 = Color(0xFFFFC928);
+  Certificate({
+    required this.id,
+    required this.title,
+    required this.issuer,
+    required this.verificationUrl,
+    required this.imageUrl,
+    required this.createdAt,
+  });
 
-  static const Color primaryText = Color(0xFFE6EDF3);
-  static const Color secondaryText = Color(0xFF94A3B8);
-  static const Color divider = Color(0xFF21262D);
+  factory Certificate.fromMap(Map<String, dynamic> m) {
+    return Certificate(
+      id: (m['id'] ?? '').toString(),
+      title: m['title'] ?? '',
+      issuer: m['issuer'] ?? '',
+      verificationUrl: m['verification_url'] ?? m['verificationUrl'] ?? '',
+      imageUrl: m['image_url'] ?? m['imageUrl'] ?? '',
+      createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
 }
 
-// AppColors picks the right palette dynamically
-class AppColors {
-  static Color background(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.background : LightColors.background;
+// ---------------- MAIN ----------------
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-  static Color cardBackground(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.cardBackground : LightColors.cardBackground;
+  await Supabase.initialize(
+    url: 'https://rcdckiqwntqollpzpkzq.supabase.co',
+    anonKey:
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJjZGNraXF3bnRxb2xscHpwa3pxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQwNzQ2MzYsImV4cCI6MjA3OTY1MDYzNn0.fMNnzukAQDzI2hHqzcdU0UyGWoswXsxHcQB0QzzQoas',
+    debug: true,
+  );
 
-  static Color accent1(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.accent1 : LightColors.accent1;
-
-  static Color accent2(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.accent2 : LightColors.accent2;
-
-  static Color accent3(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.accent3 : LightColors.accent3;
-
-  static Color accent4(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.accent4 : LightColors.accent4;
-
-  static Color accent5(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.accent5 : LightColors.accent5;
-
-  static Color primaryText(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.primaryText : LightColors.primaryText;
-
-  static Color secondaryText(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.secondaryText : LightColors.secondaryText;
-
-  static Color divider(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? DarkColors.divider : LightColors.divider;
+  runApp(const PortfolioApp());
 }
 
-// ----------------------
-// THEMES
-// ----------------------
-
-final ThemeData lightTheme = ThemeData(
-  brightness: Brightness.light,
-  scaffoldBackgroundColor: LightColors.background,
-  cardColor: LightColors.cardBackground,
-  primaryColor: LightColors.accent1,
-  textTheme: const TextTheme(
-    bodyMedium: TextStyle(color: LightColors.primaryText),
-    bodyLarge: TextStyle(color: LightColors.primaryText),
-  ),
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      backgroundColor: LightColors.accent1,
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontWeight: FontWeight.bold),
-    ),
-  ),
-  useMaterial3: false,
-);
-
-final ThemeData darkTheme = ThemeData(
-  brightness: Brightness.dark,
-  scaffoldBackgroundColor: DarkColors.background,
-  cardColor: DarkColors.cardBackground,
-  primaryColor: DarkColors.accent1,
-  textTheme: const TextTheme(
-    bodyMedium: TextStyle(color: DarkColors.primaryText),
-    bodyLarge: TextStyle(color: DarkColors.primaryText),
-  ),
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      backgroundColor: DarkColors.accent1,
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontWeight: FontWeight.bold),
-    ),
-  ),
-  appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0),
-  useMaterial3: false,
-);
-
-// ----------------------
-// RESPONSIVE HELPER
-// ----------------------
-class R {
-  static double w(BuildContext context) => MediaQuery.of(context).size.width;
-  static double h(BuildContext context) => MediaQuery.of(context).size.height;
-
-  static bool isMobile(BuildContext context) => w(context) < 650;
-  static bool isTablet(BuildContext context) => w(context) >= 650 && w(context) < 1100;
-  static bool isDesktop(BuildContext context) => w(context) >= 1100;
-
-  // Scales a desktop font size down on mobile
-  static double text(BuildContext context, double desktopSize) =>
-      isMobile(context) ? desktopSize * 0.55 : (isTablet(context) ? desktopSize * 0.8 : desktopSize);
-}
-
-// ----------------------
-// MAIN APP
-// ----------------------
 class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Portfolio',
       debugShowCheckedModeBanner: false,
-      title: "Surya's Portfolio",
-      theme: lightTheme,
-      darkTheme: darkTheme,
-      themeMode: ThemeMode.system, // automatic; change to ThemeMode.light / dark to force
-      home: const PortfolioPage(),
+      theme: ThemeData.dark().copyWith(
+        // Adjusted for a cleaner, modern dark theme
+        scaffoldBackgroundColor: const Color(0xFF0D1117), // GitHub dark background
+        cardColor: const Color(0xFF161B22), // Slightly lighter card color
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF58A6FF), // A vibrant blue
+          brightness: Brightness.dark,
+          primary: const Color(0xFF58A6FF),
+        ),
+      ),
+      home: const PortfolioHomePage(),
+      routes: {
+        // Assuming AdminPanelSupabase is correctly defined in cred_page.dart
+        '/admin': (_) => const AdminPanelSupabase(),
+      },
     );
   }
 }
 
-// ----------------------
-// PORTFOLIO PAGE
-// ----------------------
-class PortfolioPage extends StatefulWidget {
-  const PortfolioPage({super.key});
+// ---------------- Utilities ----------------
 
-  @override
-  State<PortfolioPage> createState() => _PortfolioPageState();
+void _showSnack(BuildContext context, String msg, {bool error = false}) {
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: error ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
+  }
 }
 
-class _PortfolioPageState extends State<PortfolioPage> with SingleTickerProviderStateMixin {
-  final ScrollController scrollController = ScrollController();
-  late AnimationController _animationController;
-
-  final homeKey = GlobalKey();
-  final skillKey = GlobalKey();
-  final projectKey = GlobalKey();
-  final certificateKey = GlobalKey();
-  final cvKey = GlobalKey();
-  final contactKey = GlobalKey();
-
-  late final Map<String, GlobalKey> navItems;
-
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
-    navItems = {
-      "Home": homeKey,
-      "Skills": skillKey,
-      "Projects": projectKey,
-      "Certificates": certificateKey,
-      "CV": cvKey,
-      "Contact": contactKey,
-    };
+Future<void> _launchUrl(BuildContext context, String url) async {
+  if (url.isEmpty) {
+    _showSnack(context, "URL is empty");
+    return;
   }
 
-  @override
-  void dispose() {
-    _animationController.dispose();
-    scrollController.dispose();
-    super.dispose();
+  // Ensure URL is valid
+  Uri uri;
+  try {
+    uri = Uri.parse(url.startsWith("http") ? url : "https://$url");
+  } catch (e) {
+    _showSnack(context, "Invalid URL");
+    return;
   }
 
-  void scrollTo(GlobalKey key) {
-    if (key.currentContext != null) {
+  try {
+    final bool launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication, // IMPORTANT
+    );
+
+    if (!launched) {
+      _showSnack(context, "Could not launch URL");
+    }
+  } catch (e) {
+    _showSnack(context, "Launch error: $e");
+  }
+}
+
+/// Minimal popup that displays the image in an InteractiveViewer
+Future<void> showImagePopup(BuildContext context, String imageUrl) async {
+  if (imageUrl.isEmpty) {
+    _showSnack(context, 'Image not available');
+    return;
+  }
+
+  await showDialog(
+    context: context,
+    builder: (context) {
+      return Dialog(
+        insetPadding: const EdgeInsets.all(12),
+        backgroundColor: Colors.transparent,
+        child: GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              color: Colors.black,
+              child: InteractiveViewer(
+                panEnabled: true,
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: _buildImageWidget(imageUrl, fit: BoxFit.contain),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+// Improved image widget for cleaner loading/error states
+Widget _buildImageWidget(String urlOrPath, {BoxFit fit = BoxFit.cover}) {
+  if (urlOrPath.isEmpty) {
+    return Container(
+      color: Colors.grey.shade900,
+      alignment: Alignment.center,
+      child: const Icon(Icons.image_not_supported, size: 40),
+    );
+  }
+  final isNetwork = urlOrPath.startsWith('http');
+  if (isNetwork) {
+    return Image.network(
+      urlOrPath,
+      fit: fit,
+      width: double.infinity,
+      height: double.infinity,
+      loadingBuilder: (context, child, prog) {
+        if (prog == null) return child;
+        return Center(
+            child: CircularProgressIndicator(
+                value: prog.expectedTotalBytes != null
+                    ? prog.cumulativeBytesLoaded / (prog.expectedTotalBytes ?? 1)
+                    : null));
+      },
+      errorBuilder: (_, __, ___) => Container(
+        color: Colors.grey.shade900,
+        alignment: Alignment.center,
+        child: const Icon(Icons.broken_image, size: 40),
+      ),
+    );
+  } else {
+    // Handling local file path (less common in web portfolio, but preserved)
+    final file = File(urlOrPath);
+    if (!file.existsSync()) {
+      return Container(
+        color: Colors.grey.shade900,
+        alignment: Alignment.center,
+        child: const Icon(Icons.broken_image, size: 40),
+      );
+    }
+    return Image.file(file, fit: fit, width: double.infinity, height: double.infinity);
+  }
+}
+
+// legacy buildImage name is preserved but marked as deprecated style
+@Deprecated('Use _buildImageWidget with a fixed height wrapped in a SizedBox instead.')
+Widget buildImage(String urlOrPath, double height) {
+  return SizedBox(
+    height: height,
+    width: double.infinity,
+    child: _buildImageWidget(urlOrPath, fit: BoxFit.cover),
+  );
+}
+
+// ---------------- Home / UI ----------------
+
+class PortfolioHomePage extends StatefulWidget {
+  const PortfolioHomePage({super.key});
+  @override
+  State<PortfolioHomePage> createState() => _PortfolioHomePageState();
+}
+
+class _PortfolioHomePageState extends State<PortfolioHomePage> {
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _sectionKeys = {
+    'Skills': GlobalKey(),
+    'Projects': GlobalKey(),
+    'Certificates': GlobalKey(),
+    'CV': GlobalKey(),
+    'Contact': GlobalKey(),
+  };
+
+  void _scrollTo(String key) {
+    final target = _sectionKeys[key];
+    if (target?.currentContext != null) {
       Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.fastOutSlowIn,
+        target!.currentContext!,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOut,
       );
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final bg = AppColors.background(context);
-    return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(70.0),
-        child: CustomAppBar(title: "Surya's Portfolio", navItems: navItems, onNavigate: scrollTo),
-      ),
-      body: SingleChildScrollView(
-        controller: scrollController,
-        child: Column(
-          children: [
-            // HOME SECTION with Gradient
-            Container(
-              key: homeKey,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  tileMode: TileMode.clamp,
-                  colors: [
-                    bg,
-                    AppColors.accent1(context).withOpacity(0.30),
-                  ],
-                ),
-              ),
-              child: Section(
-                title: "Welcome",
-                showTitle: false,
-                child: SizedBox(
-                  width: R.isDesktop(context) ? 900 : R.isTablet(context) ? R.w(context) * 0.85 : R.w(context) * 0.92,
-                  child: Column(
-                    children: [
-                      AnimatedBuilder(
-                        animation: _animationController,
-                        builder: (context, child) {
-                          return Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.accent1(context).withOpacity(0.35),
-                                  blurRadius: 10 + (6 * _animationController.value),
-                                  spreadRadius: 2,
-                                ),
-                              ],
-                            ),
-                            child: CircleAvatar(
-                              radius: R.isMobile(context) ? 60 : 90,
-                              backgroundColor: Colors.transparent,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      AppColors.accent1(context),
-                                      AppColors.accent2(context),
-                                      AppColors.accent3(context),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    "C",
-                                    style: TextStyle(
-                                      fontSize: R.text(context, 56),
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 24 : 40),
-                      // Title - use Shader but scaled text
-                      ShaderMask(
-                        shaderCallback: (bounds) => LinearGradient(
-                          colors: [AppColors.accent1(context), AppColors.accent3(context)],
-                        ).createShader(bounds),
-                        child: Text(
-                          "Hi, I'm Suryanarayanan B",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: R.text(context, 48),
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 8 : 10),
-                      Text(
-                        "(Catalys)",
-                        style: TextStyle(
-                          color: AppColors.secondaryText(context),
-                          fontSize: R.text(context, 20),
-                          fontWeight: FontWeight.w500,
-                          fontStyle: FontStyle.italic,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 8 : 20),
-                      Text(
-                        "Flutter Developer • AI Enthusiast • Python Developer • Biochemistry Graduate",
-                        style: TextStyle(
-                          color: AppColors.primaryText(context),
-                          fontSize: R.text(context, 16),
-                          fontWeight: FontWeight.w500,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 16 : 30),
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: R.isMobile(context) ? 14 : 20, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent1(context).withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: AppColors.accent1(context).withOpacity(0.25), width: 1.8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.location_pin, color: AppColors.accent1(context), size: R.isMobile(context) ? 20 : 28),
-                            SizedBox(width: 10),
-                            Text(
-                              "Kerala, India",
-                              style: TextStyle(
-                                color: AppColors.primaryText(context),
-                                fontSize: R.text(context, 16),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 24 : 40),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // SKILLS SECTION
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  tileMode: TileMode.clamp,
-                  colors: [
-                    AppColors.background(context),
-                    AppColors.accent4(context).withOpacity(0.06),
-                  ],
-                ),
-              ),
-              child: Section(
-                key: skillKey,
-                title: "🛠️ Skills & Proficiency",
-                child: SkillsGrid(skills: skills),
-              ),
-            ),
-
-            // PROJECTS SECTION
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  tileMode: TileMode.clamp,
-                  colors: [
-                    AppColors.background(context),
-                    AppColors.accent1(context).withOpacity(0.20),
-                  ],
-                ),
-              ),
-              child: Section(
-                key: projectKey,
-                title: "💡 Projects Showcase",
-                child: ProjectsGrid(items: projectsData),
-              ),
-            ),
-
-            // CERTIFICATES SECTION
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  tileMode: TileMode.clamp,
-                  colors: [
-                    AppColors.background(context),
-                    AppColors.accent5(context).withOpacity(0.08),
-                  ],
-                ),
-              ),
-              child: Section(
-                key: certificateKey,
-                title: "🏆 Certificates",
-                child: CertificateGrid(
-                  items: certificates,
-                  onTapView: (cert) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CertificateViewer(title: cert['title']!, imageUrl: cert['image']!),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-
-            // CV SECTION
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.accent1(context).withOpacity(0.06),
-                    AppColors.accent2(context).withOpacity(0.06),
-                  ],
-                ),
-              ),
-              child: Section(
-                key: cvKey,
-                title: "📄 Curriculum Vitae",
-                child: SizedBox(
-                  width: R.isDesktop(context) ? 600 : (R.isTablet(context) ? R.w(context) * 0.85 : R.w(context) * 0.92),
-                  child: Column(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.cardBackground(context),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.accent1(context).withOpacity(0.18), width: 1.6),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.accent1(context).withOpacity(0.06),
-                              blurRadius: 14,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        padding: EdgeInsets.all(R.isMobile(context) ? 24 : 40),
-                        child: Icon(
-                          Icons.picture_as_pdf,
-                          size: R.isMobile(context) ? 56 : 80,
-                          color: AppColors.accent1(context),
-                        ),
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 18 : 30),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          final url = myCV["pdf"]!;
-                          if (await canLaunchUrl(Uri.parse(url))) {
-                            await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-                          }
-                        },
-                        icon: Icon(Icons.download, size: R.isMobile(context) ? 18 : 24),
-                        label: const Text("Download/Open CV"),
-                        style: ElevatedButton.styleFrom(
-                          padding: EdgeInsets.symmetric(horizontal: R.isMobile(context) ? 20 : 32, vertical: R.isMobile(context) ? 12 : 20),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // CONTACT SECTION
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  tileMode: TileMode.clamp,
-                  colors: [
-                    AppColors.background(context),
-                    AppColors.accent1(context).withOpacity(0.08),
-                  ],
-                ),
-              ),
-              child: Section(
-                key: contactKey,
-                title: "📧 Get In Touch",
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ContactInfo(
-                      icon: Icons.email,
-                      text: "snsuryanrayanan7979@gmail.com",
-                      url: "mailto:snsuryanrayanan7979@gmail.com",
-                      color: AppColors.accent1(context),
-                    ),
-                    ContactInfo(
-                      icon: Icons.link,
-                      text: "linkedin.com/in/suryanarayanan-b-catalys",
-                      url: "https://www.linkedin.com/in/suryanarayanan-b-catalys-702a31249/",
-                      color: AppColors.accent3(context),
-                    ),
-                    ContactInfo(
-                      icon: Icons.code,
-                      text: "github.com/Catalys-Tech",
-                      url: "https://github.com/Catalys-Tech",
-                      color: AppColors.accent2(context),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            Container(
-              padding: const EdgeInsets.all(20.0),
-              color: AppColors.accent1(context).withOpacity(0.02),
-              child: Text(
-                "© 2025 Catalys (Suryanarayanan). Built with Flutter 💚",
-                style: TextStyle(
-                  color: AppColors.secondaryText(context),
-                  fontSize: R.text(context, 14),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
-    );
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
-}
 
-// ----------------------
-// CONTACT INFO WIDGET
-// ----------------------
-class ContactInfo extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final String url;
-  final Color color;
+  Widget _topAppBar() {
+    final keys = _sectionKeys.keys.toList();
+    // Check if screen is large enough for inline navigation
+    final isDesktop = MediaQuery.of(context).size.width > 900;
 
-  const ContactInfo({super.key, required this.icon, required this.text, required this.url, required this.color});
+    return AppBar(
+      title: Text("Surya's Portfolio", style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+      backgroundColor: Theme.of(context).cardColor.withOpacity(0.95),
+      elevation: 4,
+      actions: [
+        if (isDesktop)
+          ...keys
+              .map((k) => TextButton(
+            onPressed: () => _scrollTo(k),
+            child: Text(
+              k,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600),
+            ),
+          ))
+              ,
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: R.isMobile(context) ? 10 : 15),
-      child: InkWell(
-        onTap: () async {
-          if (await canLaunchUrl(Uri.parse(url))) {
-            await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-          }
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: EdgeInsets.all(R.isMobile(context) ? 12 : 16),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.10),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withOpacity(0.22), width: 1.6),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: EdgeInsets.all(R.isMobile(context) ? 8 : 10),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: R.isMobile(context) ? 20 : 28),
-              ),
-              SizedBox(width: R.isMobile(context) ? 12 : 20),
-              Text(
-                text,
-                style: TextStyle(
-                  color: AppColors.primaryText(context),
-                  fontSize: R.text(context, 16),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ----------------------
-// APP BAR
-// ----------------------
-class CustomAppBar extends StatelessWidget {
-  final String title;
-  final Map<String, GlobalKey> navItems;
-  final Function(GlobalKey) onNavigate;
-
-  const CustomAppBar({super.key, required this.title, required this.navItems, required this.onNavigate});
-
-  Widget _navButton(BuildContext context, String text, GlobalKey key) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      child: TextButton(
-        onPressed: () => onNavigate(key),
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        child: Text(
-          text,
-          style: TextStyle(
-            color: AppColors.accent1(context),
-            fontWeight: FontWeight.bold,
-            fontSize: R.text(context, 14),
-          ),
-        ),
-      ),
+      ],
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final bool isMobile = MediaQuery.of(context).size.width < 800;
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [AppColors.cardBackground(context), AppColors.background(context)]),
-        boxShadow: [
-          BoxShadow(color: AppColors.accent1(context).withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))
+  // Custom Drawer for mobile navigation
+  Widget _buildDrawer(BuildContext context) {
+    final keys = _sectionKeys.keys.toList();
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
+            child: const Text('Navigation', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+          ),
+          ...keys.map((k) => ListTile(
+            title: Text(k),
+            leading: Icon(Icons.arrow_right, color: Theme.of(context).colorScheme.primary),
+            onTap: () {
+              Navigator.pop(context); // Close the drawer
+              _scrollTo(k);
+            },
+          )),
+          const Divider(),
+          ListTile(
+            title: const Text('Admin Panel'),
+            leading: const Icon(Icons.shield),
+            onTap: () => Navigator.pushNamed(context, '/admin'),
+          ),
         ],
       ),
-      child: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: ShaderMask(
-          shaderCallback: (bounds) => LinearGradient(colors: [AppColors.accent1(context), AppColors.accent3(context)]).createShader(bounds),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: R.text(context, 20),
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        centerTitle: false,
-        actions: isMobile
-            ? [
-          Builder(
-            builder: (context) => IconButton(
-              icon: Icon(Icons.menu, color: AppColors.accent1(context), size: R.isMobile(context) ? 20 : 28),
-              onPressed: () => Scaffold.of(context).openEndDrawer(),
-            ),
-          )
-        ]
-            : navItems.entries.map((entry) => _navButton(context, entry.key, entry.value)).toList(),
-      ),
     );
   }
-}
-
-// ----------------------
-// SECTION
-// ----------------------
-class Section extends StatelessWidget {
-  final Widget child;
-  final String title;
-  final bool showTitle;
-
-  const Section({super.key, required this.child, required this.title, this.showTitle = true});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: R.isMobile(context) ? 40 : 80, horizontal: 20),
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1400),
+    final isDesktop = MediaQuery.of(context).size.width > 900;
+
+    return Scaffold(
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(60),
+        child: _topAppBar(),
+      ),
+      drawer: isDesktop ? null : _buildDrawer(context), // Use drawer on mobile
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Navigator.pushNamed(context, '/admin'),
+        tooltip: 'Admin Login',
+        child: const Icon(Icons.shield),
+      ),
+      body: SingleChildScrollView(
+        controller: _scrollController,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (showTitle)
-              ShaderMask(
-                shaderCallback: (bounds) => LinearGradient(
-                  colors: [AppColors.accent1(context), AppColors.accent2(context), AppColors.accent3(context)],
-                ).createShader(bounds),
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: R.text(context, 36),
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
+            const IntroductionSection(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 32.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const OverviewSection(),
+                  const SizedBox(height: 30),
+                  const QuoteCard(
+                    quote: "Programs must be written for people to read, and only incidentally for machines to execute.",
+                    author: "Harold Abelson",
                   ),
-                ),
+                  const SizedBox(height: 50),
+                  SectionWrapper(
+                      key: _sectionKeys['Skills'],
+                      title: 'Technical Skills 🛠️',
+                      quote: 'Skill is the unified force of experience, intellect and passion.',
+                      child: const SkillsList(),
+                    ),
+
+                  const SizedBox(height: 50),
+                  const QuoteCard(
+                    quote: "Live as if you were to die tomorrow. Learn as if you were to live forever.",
+                    author: "Mahatma Gandhi",
+                  ),
+                  const SizedBox(height: 50),
+                   SectionWrapper(
+                      key: _sectionKeys['Projects'],
+                      title: 'Personal Projects 💼',
+                      quote: 'Projects speak louder than promises.',
+                      child: const ProjectsGrid(),
+                    ),
+
+                  const SizedBox(height: 50),
+                  const QuoteCard(
+                    quote: "It always seems impossible until it's done.",
+                    author: "Nelson Mandela",
+                  ),
+                  const SizedBox(height: 50),
+                   SectionWrapper(
+                      key: _sectionKeys['Certificates'],
+                      title: 'Certificates 🎓',
+                      quote: 'Every certificate is proof of dedication.',
+                      child: const CertificatesGrid(),
+                    ),
+
+                  const SizedBox(height: 50),
+                  const QuoteCard(
+                    quote: "The future depends on what you do today.",
+                    author: "Mahatma Gandhi",
+                  ),
+                  const SizedBox(height: 50),
+                   SectionWrapper(
+                      key: _sectionKeys['CV'],
+                      title: 'Curriculum Vitae 📄',
+                      quote: 'Your CV narrates who you are before you even speak.',
+                      child: const CVCard(),
+                    ),
+
+                  const SizedBox(height: 50),
+                  const QuoteCard(
+                    quote: "The currency of real networking is not greed but generosity.",
+                    author: "Keith Ferrazzi",
+                  ),
+                  const SizedBox(height: 50),
+                   SectionWrapper(
+                      key: _sectionKeys['Contact'],
+                      title: 'Contact & Connect 📧',
+                      quote: 'Connections build opportunities.',
+                      child: const ContactCard(),
+                    ),
+
+                  const SizedBox(height: 50),
+                ],
               ),
-            if (showTitle) SizedBox(height: R.isMobile(context) ? 20 : 50),
-            child,
+            ),
           ],
         ),
       ),
@@ -723,323 +439,834 @@ class Section extends StatelessWidget {
   }
 }
 
-// ----------------------
-// SKILLS GRID
-// ----------------------
-class SkillsGrid extends StatelessWidget {
-  final List<Map<String, dynamic>> skills;
-  const SkillsGrid({super.key, required this.skills});
+// ---------------- UI Components ----------------
+
+class SectionWrapper extends StatelessWidget {
+  final String title;
+  final String quote;
+  final Widget child;
+
+  const SectionWrapper({super.key, required this.title, required this.child, required this.quote});
 
   @override
   Widget build(BuildContext context) {
-    final double cardWidth = R.isMobile(context) ? R.w(context) * 0.9 : 200;
-    return Wrap(
-      spacing: 20,
-      runSpacing: 20,
-      alignment: WrapAlignment.center,
-      children: skills.map((skill) {
-        final Color skillColor = skill["color"] as Color;
-        return Container(
-          width: cardWidth,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: skillColor.withOpacity(0.18), width: 1.5),
-            boxShadow: [
-              BoxShadow(color: skillColor.withOpacity(0.06), blurRadius: 10, offset: const Offset(0, 6)),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.primary,
           ),
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: skillColor.withOpacity(0.08), shape: BoxShape.circle),
-                child: Icon(skill["icon"], size: R.isMobile(context) ? 34 : 50, color: skillColor),
-              ),
-              SizedBox(height: R.isMobile(context) ? 12 : 20),
-              Text(
-                skill["name"],
-                style: TextStyle(color: AppColors.primaryText(context), fontWeight: FontWeight.bold, fontSize: R.text(context, 16)),
-              ),
-              SizedBox(height: R.isMobile(context) ? 8 : 15),
-              Text(
-                "${(skill["level"] * 100).toInt()}%",
-                style: TextStyle(color: skillColor, fontWeight: FontWeight.bold, fontSize: R.text(context, 16)),
-              ),
-              SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  height: 10,
-                  decoration: BoxDecoration(color: AppColors.divider(context), borderRadius: BorderRadius.circular(10)),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: skill["level"],
-                    child: Container(
-                      decoration: BoxDecoration(color: skillColor, borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          quote,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Colors.white70,
+            fontStyle: FontStyle.italic,
           ),
-        );
-      }).toList(),
+        ),
+        const SizedBox(height: 16),
+        child,
+      ],
     );
   }
 }
 
-// ----------------------
-// MINIMAL PROJECTS GRID
-// ----------------------
-class ProjectsGrid extends StatelessWidget {
-  final List<ProjectDetail> items;
-  const ProjectsGrid({super.key, required this.items});
+class IntroductionSection extends StatelessWidget {
+  const IntroductionSection({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final double cardWidth = R.isMobile(context) ? R.w(context) * 0.9 : 300;
-    final double imageHeight = R.isMobile(context) ? 150 : 180;
-    final Color accent = AppColors.accent1(context);
+    // Version B — SN only, no popup
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 40),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF0D0B1A),
+            Theme.of(context).colorScheme.primary.withOpacity(0.06),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        children: [
+          // PROFILE circle with SN (no popup)
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                width: 4,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            child: const CircleAvatar(
+              radius: 70,
+              backgroundColor: Colors.transparent,
+              child: Text(
+                "SN",
+                style: TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
 
-    return Wrap(
-      spacing: 20,
-      runSpacing: 20,
-      alignment: WrapAlignment.center,
-      children: items.asMap().entries.map((entry) {
-        final project = entry.value;
+          const SizedBox(height: 24),
 
-        return GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => ProjectDetailPage(project: project)),
+          Text(
+            'Suryanarayanan B',
+            style: Theme.of(context).textTheme.displaySmall?.copyWith(
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondary.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '|Flutter Developer |BSC Biochemistry|\n|AI/Python Developer| ',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class OverviewSection extends StatelessWidget {
+  const OverviewSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), // More rounded
+      child: Padding(
+        padding: const EdgeInsets.all(24.0), // More padding
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('About Me',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith( // Slightly larger header
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.primary,
+                )),
+            const SizedBox(height: 12),
+            Text(
+              'Passionate Flutter developer with experience in building beautiful, '
+                  'performant mobile applications. I love creating user-friendly interfaces '
+                  'and solving complex problems with elegant solutions.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class QuoteCard extends StatelessWidget {
+  final String quote;
+  final String author;
+
+  const QuoteCard({super.key, required this.quote, required this.author});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF3A0CA3), // Deep Purple
+            Color(0xFF240046), // Dark Purple
+            Color(0xFF000000), // Black Fade
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.purple.withOpacity(0.35),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.format_quote,
+              size: 32,
+              color: Colors.purpleAccent.withOpacity(0.9),
+            ),
+            const SizedBox(height: 12),
+
+            // Quote Text
+            Text(
+              quote,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: Colors.white.withOpacity(0.9),
+                height: 1.4,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Author
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                "— $author",
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withOpacity(0.7),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class ContactCard extends StatelessWidget {
+  const ContactCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Column(
+          children: [
+
+            InkWell(
+              child: ListTile(
+                leading: Icon(Icons.email, color: Theme.of(context).colorScheme.secondary),
+                title: const Text('Email'),
+                subtitle: const Text('snsuryanaryanan7979@gmail.com'),
+              ),
+            ),
+
+            InkWell(
+              onTap: () => _launchUrl(context, 'tel:8921252500'),
+              child: ListTile(
+                leading: Icon(Icons.phone, color: Theme.of(context).colorScheme.secondary),
+                title: const Text('Phone'),
+                subtitle: const Text('8921252500'),
+              ),
+            ),
+
+            InkWell(
+              onTap: () => _launchUrl(context, 'https://github.com/Catalys-Tech'),
+              child: ListTile(
+                leading: Icon(Icons.code, color: Theme.of(context).colorScheme.secondary),
+                title: const Text('GitHub'),
+                subtitle: const Text('github.com/Catalys-Tech'),
+              ),
+            ),
+
+            InkWell(
+              onTap: () => _launchUrl(context, 'https://www.linkedin.com/in/suryanarayanan-b-catalys-702a31249/'),
+              child: ListTile(
+                leading: Icon(Icons.work, color: Theme.of(context).colorScheme.secondary),
+                title: const Text('LinkedIn'),
+                subtitle: const Text('linkedin.com/in/suryanarayanan-b'),
+              ),
+            ),
+
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------- Data widgets (Supabase streams) -------------------
+
+class SkillsList extends StatelessWidget {
+  const SkillsList({super.key});
+
+  // Helper function for a visually appealing skill pill
+  Widget _buildSkillPill(BuildContext context, String skillName) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
+      ),
+      child: Text(
+        skillName,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = supabase.from('skills').stream(primaryKey: ['id']).order('created_at', ascending: false);
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (!snap.hasData || snap.data!.isEmpty) {
+          return const Text(
+            'No skills added yet',
+            style: TextStyle(color: Colors.white70),
+          );
+        }
+        final rows = snap.data!;
+        final skills = rows.map((r) => r['name'].toString()).toList();
+
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: skills.map((s) => _buildSkillPill(context, s)).toList(),
+        );
+      },
+    );
+  }
+}
+
+class ProjectsGrid extends StatelessWidget {
+  const ProjectsGrid({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = supabase.from('projects').stream(primaryKey: ['id']).order('created_at', ascending: false);
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final rows = snap.data!;
+        if (rows.isEmpty) {
+          return const Text(
+            'No projects added yet',
+            style: TextStyle(color: Colors.white70),
+          );
+        }
+        final projects = rows.map((r) => Project.fromMap(r)).toList();
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final cross = constraints.maxWidth > 900
+                ? 3
+                : constraints.maxWidth > 600
+                ? 2
+                : 1;
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: projects.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cross,
+                crossAxisSpacing: 20, // Increased spacing
+                mainAxisSpacing: 20, // Increased spacing
+                childAspectRatio: 0.9,
+              ),
+              itemBuilder: (context, i) => ProjectCard(project: projects[i]),
             );
           },
-          child: Container(
-            width: cardWidth,
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: accent.withOpacity(0.15), width: 1.3),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withOpacity(0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
-                )
-              ],
-            ),
-            child: Column(
-              children: [
-                // PROJECT IMAGE
-                ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(12),
-                    topRight: Radius.circular(12),
-                  ),
-                  child: Container(
-                    height: imageHeight,
-                    width: double.infinity,
-                    color: accent.withOpacity(0.05),
-                    child: project.sections.isNotEmpty
-                        ? Image.network(project.sections.first.image, fit: BoxFit.cover)
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-
-                Padding(
-                  padding: EdgeInsets.all(R.isMobile(context) ? 12 : 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // PROJECT TITLE
-                      Text(
-                        project.title,
-                        style: TextStyle(
-                          color: accent,
-                          fontWeight: FontWeight.w700,
-                          fontSize: R.text(context, 18),
-                        ),
-                      ),
-
-                      SizedBox(height: 10),
-
-                      // GITHUB BUTTON (optional)
-                      if (project.github.isNotEmpty)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: accent.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: TextButton.icon(
-                              onPressed: () async {
-                                final url = Uri.parse(project.github);
-                                if (await canLaunchUrl(url)) {
-                                  await launchUrl(url, mode: LaunchMode.externalApplication);
-                                }
-                              },
-                              icon: Icon(Icons.code, color: accent, size: R.text(context, 14)),
-                              label: Text(
-                                "View Code",
-                                style: TextStyle(
-                                  color: accent,
-                                  fontSize: R.text(context, 13),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         );
-      }).toList(),
+      },
     );
   }
 }
 
-// ----------------------
-// CERTIFICATES GRID
-// ----------------------
-class CertificateGrid extends StatelessWidget {
-  final List<Map<String, String>> items;
-  final Function(Map<String, String>) onTapView;
+class ProjectCard extends StatelessWidget {
+  final Project project;
 
-  const CertificateGrid({super.key, required this.items, required this.onTapView});
+  const ProjectCard({super.key, required this.project});
 
   @override
   Widget build(BuildContext context) {
-    final double cardWidth = R.isMobile(context) ? R.w(context) * 0.9 : 340;
-    final List<Color> colors = [
-      AppColors.accent1(context),
-      AppColors.accent2(context),
-      AppColors.accent3(context),
-      AppColors.accent4(context),
-      AppColors.accent5(context),
-    ];
-
-    return Wrap(
-      spacing: 20,
-      runSpacing: 20,
-      alignment: WrapAlignment.center,
-      children: items.asMap().entries.map((entry) {
-        final int index = entry.key;
-        final Map<String, String> cert = entry.value;
-        final Color color = colors[index % colors.length];
-
-        return GestureDetector(
-          onTap: () => onTapView(cert),
-          child: Container(
-            width: cardWidth,
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: color.withOpacity(0.12), width: 1.4),
-              boxShadow: [BoxShadow(color: color.withOpacity(0.04), blurRadius: 14, offset: const Offset(0, 8))],
-            ),
-            child: Column(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
-                  child: Image.network(cert["image"]!, height: R.isMobile(context) ? 140 : 180, fit: BoxFit.cover, width: double.infinity),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(R.isMobile(context) ? 14 : 20),
-                  child: Column(
-                    children: [
-                      Text(
-                        cert["title"]!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.primaryText(context), fontWeight: FontWeight.bold, fontSize: R.text(context, 16)),
-                      ),
-                      SizedBox(height: R.isMobile(context) ? 10 : 16),
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(18), border: Border.all(color: color.withOpacity(0.16))),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.touch_app, color: color, size: 16),
-                            const SizedBox(width: 8),
-                            Text("Tap to view", style: TextStyle(color: color, fontSize: R.text(context, 12), fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Theme.of(context).colorScheme.primary.withOpacity(0.15), width: 1),
+      ),
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProjectDetailPage(project: project),
           ),
-        );
-      }).toList(),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Image area
+            GestureDetector(
+              onTap: () => showImagePopup(context, project.imageUrl),
+              child: SizedBox(
+                height: 140,
+                width: double.infinity,
+                child: _buildImageWidget(project.imageUrl, fit: BoxFit.cover),
+              ),
+            ),
+            Expanded( // Use Expanded to control vertical space
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      project.title,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      project.overview,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 12),
+                    // Tools (Chips)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: project.toolsUsed
+                          .take(3)
+                          .map(
+                            (tool) => Chip(
+                          label: Text(tool, style: const TextStyle(fontSize: 11)),
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                          labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      )
+                          .toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-// ----------------------
-// CERTIFICATE VIEWER
-// ----------------------
-class CertificateViewer extends StatelessWidget {
-  final String title;
-  final String imageUrl;
+class ProjectDetailPage extends StatelessWidget {
+  final Project project;
 
-  const CertificateViewer({super.key, required this.title, required this.imageUrl});
+  const ProjectDetailPage({super.key, required this.project});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(title, style: TextStyle(color: AppColors.primaryText(context))),
-        backgroundColor: AppColors.cardBackground(context),
-        elevation: 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [AppColors.accent1(context).withOpacity(0.12), AppColors.accent2(context).withOpacity(0.08)]),
-          ),
-        ),
-        iconTheme: IconThemeData(color: AppColors.primaryText(context)),
+        title: Text(project.title),
+        actions: [
+          if (project.githubLink.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.code),
+              onPressed: () => _launchUrl(context, project.githubLink),
+            ),
+        ],
       ),
-      backgroundColor: AppColors.background(context),
-      body: Center(
-        child: InteractiveViewer(minScale: 0.1, maxScale: 4.0, child: Image.network(imageUrl, fit: BoxFit.contain)),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: () => showImagePopup(context, project.imageUrl),
+              child: SizedBox(
+                height: 320,
+                width: double.infinity,
+                child: _buildImageWidget(project.imageUrl, fit: BoxFit.cover),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    project.title,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    project.description,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Technologies Used:',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: project.toolsUsed
+                        .map((tool) => Chip(
+                      label: Text(tool),
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    ))
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// ----------------------
-// Responsive Layout (optional use)
-// ----------------------
-class ResponsiveLayout extends StatelessWidget {
-  final Widget desktop;
-  final Widget tablet;
-  final Widget mobile;
-
-  const ResponsiveLayout({super.key, required this.desktop, required this.tablet, required this.mobile});
-
-  static bool isMobile(BuildContext context) => MediaQuery.of(context).size.width < 600;
-  static bool isTablet(BuildContext context) => MediaQuery.of(context).size.width >= 600 && MediaQuery.of(context).size.width < 1200;
-  static bool isDesktop(BuildContext context) => MediaQuery.of(context).size.width >= 1200;
+class CertificatesGrid extends StatelessWidget {
+  const CertificatesGrid({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth >= 1200) {
-        return desktop;
-      } else if (constraints.maxWidth >= 600) {
-        return tablet;
-      } else {
-        return mobile;
-      }
-    });
+    final stream = supabase.from('certificates').stream(primaryKey: ['id']).order('created_at', ascending: false);
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final rows = snap.data!;
+        if (rows.isEmpty) {
+          return const Text(
+            'No certificates added yet',
+            style: TextStyle(color: Colors.white70),
+          );
+        }
+        final certs = rows.map((r) => Certificate.fromMap(r)).toList();
+        final cross = MediaQuery.of(context).size.width > 1200
+            ? 5
+            : MediaQuery.of(context).size.width > 800
+            ? 4
+            : MediaQuery.of(context).size.width > 600
+            ? 3
+            : 2;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: certs.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cross,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            childAspectRatio: 0.70,
+          ),
+          itemBuilder: (context, i) => CertificateTile(certificate: certs[i]),
+        );
+      },
+    );
+  }
+}
+class CertificateTile extends StatelessWidget {
+  final Certificate certificate;
+
+  const CertificateTile({super.key, required this.certificate});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CertificateDetail(certificate: certificate),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: () => showImagePopup(context, certificate.imageUrl),
+              child: SizedBox(
+                height: 140,
+                width: double.infinity,
+                child: _buildImageWidget(
+                  certificate.imageUrl,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    certificate.title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: true,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    certificate.issuer,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Colors.white70,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: true,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class CertificateDetail extends StatelessWidget {
+  final Certificate certificate;
+
+  const CertificateDetail({super.key, required this.certificate});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(certificate.title),
+        actions: [
+          if (certificate.verificationUrl.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.verified),
+              tooltip: 'Verify Certificate',
+              onPressed: () => _launchUrl(context, certificate.verificationUrl),
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: () => showImagePopup(context, certificate.imageUrl),
+              child: SizedBox(
+                height: 360,
+                width: double.infinity,
+                child: _buildImageWidget(
+                  certificate.imageUrl,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    certificate.title,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Text(
+                    'Issued by:',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  Text(
+                    certificate.issuer,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  if (certificate.verificationUrl.isNotEmpty)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.verified_user),
+                        label: const Text('View Verification Link'),
+                        onPressed: () =>
+                            _launchUrl(context, certificate.verificationUrl),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class CVCard extends StatelessWidget {
+  const CVCard({super.key});
+
+  Future<Map<String, dynamic>?> _fetchCV() async {
+    try {
+      final res = await supabase
+          .from('cv')
+          .select()
+          .eq('id', 'main_cv_file')
+          .maybeSingle();
+      return res;
+    } catch (e) {
+      print("CV Fetch Error: $e");
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _fetchCV(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (!snap.hasData || snap.data == null) {
+          return const Text('CV not uploaded yet',
+              style: TextStyle(color: Colors.white70));
+        }
+
+        final cvUrl = snap.data!['cv_url'] ?? '';
+        final imageUrl = snap.data!['image_url'] ?? '';
+
+        return Center(
+          child: SizedBox(
+            width: 300,
+            height: 300,
+            child: Card(
+              elevation: 8,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+
+                  // --- Image block ---
+                  SizedBox(
+                    width: double.infinity,
+                    height: 180,
+                    child: imageUrl.isNotEmpty
+                        ? GestureDetector(
+                      onTap: () => showImagePopup(context, imageUrl),
+                      child: _buildImageWidget(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                        : Container(
+                      color: Colors.black87,
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.picture_as_pdf,
+                        size: 60,
+                        color: Colors.white54,
+                      ),
+                    ),
+                  ),
+
+                  // --- Button block ---
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Download My CV',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color:
+                            Theme.of(context).colorScheme.primary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          icon: const Icon(Icons.download),
+                          label: const Text("Download"),
+                          onPressed: cvUrl.isNotEmpty
+                              ? () => _launchUrl(context, cvUrl)
+                              : null,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 40),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
